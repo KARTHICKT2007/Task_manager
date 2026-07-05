@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Task Manager</title>
+<meta name="description" content="A premium, modern task manager to plan, prioritize, and finish your day.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ===== Loading Screen ===== -->
+<div class="loader" id="loader" aria-hidden="true">
+  <div class="loader-mark">
+    <svg viewBox="0 0 48 48" width="48" height="48"><path d="M10 24 L20 34 L38 14" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </div>
+  <span class="loader-text">Flowboard</span>
+</div>
+
+<!-- ===== Toast container ===== -->
+<div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
+
+<!-- ===== Confirm Dialog ===== -->
+<div class="modal-overlay" id="confirmOverlay" hidden>
+  <div class="modal confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="confirm-icon" id="confirmIcon">!</div>
+    <h3 id="confirmTitle">Are you sure?</h3>
+    <p id="confirmMessage">This action cannot be undone.</p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="confirmCancel">Cancel</button>
+      <button class="btn btn-danger" id="confirmOk">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== App Shell ===== -->
+<div class="app" id="app">
+
+  <!-- ---------- Sidebar ---------- -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <span class="brand-mark">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 12 L10 18 L20 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span class="brand-name">Flowboard</span>
+      <button type="button" class="icon-btn sidebar-close" id="sidebarClose" aria-label="Close menu">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <nav class="nav-group" aria-label="Views">
+      <p class="nav-label">Views</p>
+      <button class="nav-item is-active" data-view="all">
+        <span class="nav-ico">▤</span> All Tasks <span class="nav-count" id="countAll">0</span>
+      </button>
+      <button class="nav-item" data-view="today">
+        <span class="nav-ico">◆</span> Today <span class="nav-count" id="countToday">0</span>
+      </button>
+      <button class="nav-item" data-view="overdue">
+        <span class="nav-ico">⚠</span> Overdue <span class="nav-count" id="countOverdue">0</span>
+      </button>
+      <button class="nav-item" data-view="favorites">
+        <span class="nav-ico">★</span> Favorites <span class="nav-count" id="countFav">0</span>
+      </button>
+      <button class="nav-item" data-view="pinned">
+        <span class="nav-ico">📌</span> Pinned <span class="nav-count" id="countPinned">0</span>
+      </button>
+      <button class="nav-item" data-view="completed">
+        <span class="nav-ico">✓</span> Completed <span class="nav-count" id="countCompleted">0</span>
+      </button>
+      <button class="nav-item" data-view="archived">
+        <span class="nav-ico">🗄</span> Archived <span class="nav-count" id="countArchived">0</span>
+      </button>
+    </nav>
+
+    <nav class="nav-group" aria-label="Categories">
+      <p class="nav-label">Categories</p>
+      <div class="cat-list" id="categoryList"></div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <button class="btn btn-block btn-ghost" id="openSettingsBtn">⚙ Settings</button>
+    </div>
+  </aside>
+  <div class="sidebar-scrim" id="sidebarScrim"></div>
+
+  <!-- ---------- Main ---------- -->
+  <main class="main">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menuBtn" aria-label="Open menu">☰</button>
+
+      <div class="search-wrap">
+        <span class="search-ico" aria-hidden="true">⌕</span>
+        <input type="search" id="searchInput" placeholder="Search tasks…  (Press /)" aria-label="Search tasks">
+      </div>
+
+      <div class="topbar-actions">
+        <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle theme">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke-linecap="round"/></svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="btn btn-primary" id="addTaskBtn">
+          <span class="plus">+</span> New Task
+        </button>
+      </div>
+    </header>
+
+    <!-- Dashboard -->
+    <section class="dashboard" aria-label="Dashboard">
+      <div class="stat-grid">
+        <div class="stat-card" data-stat="total">
+          <p class="stat-label">Total Tasks</p>
+          <p class="stat-value" id="statTotal">0</p>
+        </div>
+        <div class="stat-card accent-ok" data-stat="completed">
+          <p class="stat-label">Completed</p>
+          <p class="stat-value" id="statCompleted">0</p>
+        </div>
+        <div class="stat-card accent-warn" data-stat="pending">
+          <p class="stat-label">Pending</p>
+          <p class="stat-value" id="statPending">0</p>
+        </div>
+        <div class="stat-card" data-stat="today">
+          <p class="stat-label">Today</p>
+          <p class="stat-value" id="statToday">0</p>
+        </div>
+        <div class="stat-card accent-danger" data-stat="overdue">
+          <p class="stat-label">Overdue</p>
+          <p class="stat-value" id="statOverdue">0</p>
+        </div>
+        <div class="stat-card accent-danger" data-stat="high">
+          <p class="stat-label">High Priority</p>
+          <p class="stat-value" id="statHigh">0</p>
+        </div>
+      </div>
+
+      <div class="progress-card">
+        <div class="progress-ring-wrap">
+          <svg viewBox="0 0 120 120" class="progress-ring">
+            <circle cx="60" cy="60" r="52" class="ring-track"/>
+            <circle cx="60" cy="60" r="52" class="ring-fill" id="ringFill"/>
+          </svg>
+          <div class="progress-ring-text">
+            <span id="progressPercent">0%</span>
+            <small>done</small>
+          </div>
+        </div>
+        <div class="progress-info">
+          <h3>Productivity</h3>
+          <p id="progressSummary">No tasks yet — add one to get started.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Toolbar: filters / sort -->
+    <section class="toolbar">
+      <div class="chip-row" id="priorityChips">
+        <button class="chip is-active" data-priority="all">All Priorities</button>
+        <button class="chip chip-high" data-priority="High">High</button>
+        <button class="chip chip-medium" data-priority="Medium">Medium</button>
+        <button class="chip chip-low" data-priority="Low">Low</button>
+      </div>
+      <div class="toolbar-right">
+        <select id="sortSelect" aria-label="Sort tasks">
+          <option value="manual">Manual order</option>
+          <option value="dueDate">Due date</option>
+          <option value="priority">Priority</option>
+          <option value="category">Category</option>
+          <option value="created">Date created</option>
+          <option value="alpha">A–Z</option>
+        </select>
+        <div class="seg" role="group" aria-label="Layout">
+          <button class="seg-btn is-active" id="viewList" aria-label="List view">☰</button>
+          <button class="seg-btn" id="viewGrid" aria-label="Grid view">▦</button>
+        </div>
+      </div>
+    </section>
+
+    <p class="view-heading" id="viewHeading">All Tasks</p>
+
+    <!-- Task list -->
+    <section class="task-list" id="taskList" aria-label="Task list"></section>
+
+    <!-- Empty state -->
+    <div class="empty-state" id="emptyState" hidden>
+      <svg viewBox="0 0 200 160" width="180" height="144" class="empty-illo">
+        <ellipse cx="100" cy="138" rx="70" ry="8" class="illo-shadow"/>
+        <rect x="40" y="30" width="120" height="90" rx="14" class="illo-card"/>
+        <line x1="60" y1="58" x2="140" y2="58" class="illo-line"/>
+        <line x1="60" y1="76" x2="120" y2="76" class="illo-line"/>
+        <line x1="60" y1="94" x2="130" y2="94" class="illo-line"/>
+        <circle cx="150" cy="40" r="18" class="illo-check-bg"/>
+        <path d="M142 40 L148 46 L160 32" class="illo-check" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <h3 id="emptyTitle">Nothing here yet</h3>
+      <p id="emptyText">Add your first task and start building momentum.</p>
+      <button class="btn btn-primary" id="emptyAddBtn">+ Add a task</button>
+    </div>
+  </main>
+</div>
+
+<!-- ===== Task Editor Modal ===== -->
+<div class="modal-overlay" id="taskModalOverlay" hidden>
+  <div class="modal task-modal" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle">
+    <div class="modal-head">
+      <h3 id="taskModalTitle">New Task</h3>
+      <button type="button" class="icon-btn" id="closeTaskModal" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <form id="taskForm" class="task-form">
+      <label class="field">
+        <span>Title</span>
+        <input type="text" id="fTitle" required maxlength="120" placeholder="e.g. Finish quarterly report">
+      </label>
+
+      <label class="field">
+        <span>Notes</span>
+        <textarea id="fNotes" rows="3" placeholder="Add details or notes…"></textarea>
+      </label>
+
+      <div class="field-row">
+        <label class="field">
+          <span>Category</span>
+          <select id="fCategory">
+            <option>Personal</option><option>Work</option><option>Study</option>
+            <option>Shopping</option><option>Fitness</option><option>Finance</option>
+            <option>Travel</option><option>Health</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Priority</span>
+          <select id="fPriority">
+            <option>High</option><option>Medium</option><option>Low</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="field-row">
+        <label class="field">
+          <span>Due date</span>
+          <input type="date" id="fDueDate">
+        </label>
+        <label class="field">
+          <span>Reminder</span>
+          <input type="time" id="fReminder">
+        </label>
+      </div>
+
+      <div class="field">
+        <span>Color label</span>
+        <div class="color-row" id="colorRow"></div>
+      </div>
+
+      <div class="field-row checks-row">
+        <label class="check"><input type="checkbox" id="fFavorite"> Favorite</label>
+        <label class="check"><input type="checkbox" id="fPinned"> Pin to top</label>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="cancelTaskForm">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="saveTaskBtn">Save Task</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===== Settings Panel ===== -->
+<div class="modal-overlay" id="settingsOverlay" hidden>
+  <div class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-head">
+      <h3 id="settingsTitle">Settings</h3>
+      <button type="button" class="icon-btn" id="closeSettings" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="settings-body">
+      <div class="settings-section">
+        <h4>Appearance</h4>
+        <div class="setting-row">
+          <span>Theme</span>
+          <div class="seg" id="themeSeg">
+            <button class="seg-btn" data-theme="light">Light</button>
+            <button class="seg-btn" data-theme="dark">Dark</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span>Accent color</span>
+          <div class="accent-row" id="accentRow"></div>
+        </div>
+        <div class="setting-row">
+          <span>Enable animations</span>
+          <label class="switch"><input type="checkbox" id="toggleAnimations" checked><span class="switch-track"></span></label>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h4>Behavior</h4>
+        <div class="setting-row">
+          <span>Browser notifications</span>
+          <label class="switch"><input type="checkbox" id="toggleNotifications"><span class="switch-track"></span></label>
+        </div>
+        <div class="setting-row">
+          <span>Default priority</span>
+          <select id="defaultPriority">
+            <option>Medium</option><option>High</option><option>Low</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h4>Data</h4>
+        <div class="setting-row buttons-row">
+          <button class="btn btn-ghost" id="exportJsonBtn">Export JSON</button>
+          <button class="btn btn-ghost" id="exportCsvBtn">Export CSV</button>
+          <button class="btn btn-ghost" id="exportPdfBtn">Export PDF</button>
+        </div>
+        <div class="setting-row buttons-row">
+          <button class="btn btn-ghost" id="importJsonBtn">Import JSON</button>
+          <input type="file" id="importFileInput" accept="application/json" hidden>
+        </div>
+        <div class="setting-row buttons-row">
+          <button class="btn btn-danger" id="resetDataBtn">Reset all data</button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h4>Keyboard shortcuts</h4>
+        <ul class="shortcut-list">
+          <li><kbd>N</kbd> New task</li>
+          <li><kbd>/</kbd> Focus search</li>
+          <li><kbd>Esc</kbd> Close dialogs</li>
+          <li><kbd>T</kbd> Toggle theme</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
